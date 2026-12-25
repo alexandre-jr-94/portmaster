@@ -206,6 +206,30 @@
     <app-menu-item (click)="copyDebugInfo($event)" sfng-tooltip="Copy diagnostic information to the clipboard for support">Copy Debug Info</app-menu-item>
   </app-menu>
 
+  <!-- App Lock Menu -->
+  <div [sfng-tooltip]="appLockTexts.menuTooltip" sfngTooltipDelay="1000" snfgTooltipPosition="right" class="link"
+    (click)="appLockMenu.dropdown.toggle(appLockMenuTrigger)" cdkOverlayOrigin #appLockMenuTrigger="cdkOverlayOrigin"
+    [class.active]="appLockMenu.dropdown.isOpen">
+
+    <svg viewBox="0 0 24 24" class="help" xmlns="http://www.w3.org/2000/svg">
+      <path fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5"
+        d="M16.5 10.5V6.75a4.5 4.5 0 10-9 0v3.75m-.75 11.25h10.5a2.25 2.25 0 002.25-2.25v-6.75a2.25 2.25 0 00-2.25-2.25H6.75a2.25 2.25 0 00-2.25 2.25v6.75a2.25 2.25 0 002.25 2.25z">
+      </path>
+    </svg>
+
+  </div>
+  <app-menu #appLockMenu offsetY="0" offsetX="10" overlayClass="rounded-t">
+    <ng-container *ngIf="(appLockStatus$ | async)?.Enabled; else noAppLock">
+      <app-menu-item (click)="lockApp()">{{ appLockTexts.lockNow }}</app-menu-item>
+      <hr/>
+      <app-menu-item (click)="openAppLockDialog('change')">{{ appLockTexts.changePassword }}</app-menu-item>
+      <app-menu-item (click)="openAppLockDialog('remove')">{{ appLockTexts.removePassword }}</app-menu-item>
+    </ng-container>
+    <ng-template #noAppLock>
+      <app-menu-item (click)="openAppLockDialog('set')">{{ appLockTexts.setPassword }}</app-menu-item>
+    </ng-template>
+  </app-menu>
+
   <!-- Pause Menu -->
   <div sfngTipUpTrigger="navPause" sfngTipUpPassive sfng-tooltip="Pause and Resume" sfngTooltipDelay="1000"
     snfgTooltipPosition="right" class="link" (click)="pauseMenu.dropdown.toggle(pauseMenuTrigger)" cdkOverlayOrigin

@@ -61,6 +61,12 @@ type Endpoint struct { //nolint:maligned
 	// access if the write method does not match.
 	WriteMethod string `json:",omitempty"`
 
+	// AllowedWhileLocked defines whether write requests to this endpoint are
+	// accepted while changes are locked - see SetChangeLock.
+	// Only set this for endpoints that do not change anything, or that cannot
+	// weaken the protection.
+	AllowedWhileLocked bool `json:",omitempty"`
+
 	// ActionFunc is for simple actions with a return message for the user.
 	ActionFunc ActionFunc `json:"-"`
 
@@ -335,7 +341,11 @@ func (eps sortByPath) Swap(i, j int)      { eps[i], eps[j] = eps[j], eps[i] }
 
 type endpointHandler struct{}
 
-var _ AuthenticatedHandler = &endpointHandler{} // Compile time interface check.
+// Compile time interface checks.
+var (
+	_ AuthenticatedHandler = &endpointHandler{}
+	_ ChangeLockExempter   = &endpointHandler{}
+)
 
 // ReadPermission returns the read permission for the handler.
 func (eh *endpointHandler) ReadPermission(r *http.Request) Permission {
@@ -353,6 +363,13 @@ func (eh *endpointHandler) WritePermission(r *http.Request) Permission {
 		return apiEndpoint.Write
 	}
 	return NotFound
+}
+
+// AllowedWhileLocked returns whether write requests are accepted while changes
+// are locked.
+func (eh *endpointHandler) AllowedWhileLocked(r *http.Request) bool {
+	apiEndpoint, _ := getAPIContext(r)
+	return apiEndpoint != nil && apiEndpoint.AllowedWhileLocked
 }
 
 // ServeHTTP handles the http request.

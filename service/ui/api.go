@@ -11,6 +11,8 @@ func (ui *UI) registerAPIEndpoints() error {
 		ActionFunc:  ui.reloadUI,
 		Name:        "Reload UI Assets",
 		Description: "Removes all assets from the cache and reloads the current (possibly updated) version from disk when requested.",
+		// Only clears the cache of UI assets.
+		AllowedWhileLocked: true,
 	})
 }
 

@@ -278,6 +278,13 @@ func (mh *mainHandler) handle(w http.ResponseWriter, r *http.Request) error {
 		return nil
 	}
 
+	// Check if changes are locked.
+	if !readMethod && changesLocked() && !isAllowedWhileLocked(r, handler) {
+		tracer.Warningf("api: denied %s request from %s to %s: changes are locked", r.Method, r.RemoteAddr, r.URL.Path)
+		http.Error(lrw, ErrChangesLocked.Error(), http.StatusLocked)
+		return nil
+	}
+
 	// Format panics in handler.
 	defer func() {
 		if panicValue := recover(); panicValue != nil {

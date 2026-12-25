@@ -4,7 +4,7 @@ import { PortapiService } from '@safing/portmaster-api';
 import { SfngDialogService } from '@safing/ui';
 import { BehaviorSubject, merge, of } from 'rxjs';
 import { catchError, debounceTime, distinctUntilChanged, map, skip, switchMap, tap, timeout } from 'rxjs/operators';
-import { UIStateService } from 'src/app/services';
+import { AppLockService, UIStateService } from 'src/app/services';
 import { ActionIndicatorService } from '../action-indicator';
 import { ExitScreenComponent } from './exit-screen';
 import { INTEGRATION_SERVICE } from 'src/app/integration';
@@ -39,6 +39,7 @@ export class ExitService {
     private portapi: PortapiService,
     private dialog: SfngDialogService,
     private uai: ActionIndicatorService,
+    private appLock: AppLockService,
   ) {
 
     this.portapi.connected$
@@ -100,12 +101,18 @@ export class ExitService {
     })
 
     this.integration.onExitRequest(() => {
+      // Do not bother people with questions if they just want to close the lock screen.
+      if (this.appLock.locked) {
+        this.integration.exitApp();
+        return;
+      }
+
       this.stateService.uiState()
         // make sure to not wait for the portmaster to start
         .pipe(timeout(1000), catchError(() => of(null)))
         .subscribe(state => {
           if (state?.hideExitScreen) {
-            this.integration.exitApp();
+            this.lockAndExitApp();
             return
           }
 
@@ -115,10 +122,16 @@ export class ExitService {
           this.hasOverlay = true;
 
           this.dialog.create(ExitScreenComponent, { autoclose: true })
-            .onAction('exit', () => this.integration.exitApp())
+            .onAction('exit', () => this.lockAndExitApp())
             .onClose.subscribe(() => this.hasOverlay = false);
         })
     })
+  }
+
+  /** Closes the user interface. It needs to be unlocked again when it is opened the next time. */
+  private lockAndExitApp() {
+    this.appLock.lockIfEnabled();
+    this.integration.exitApp();
   }
 
   shutdownPortmaster() {
