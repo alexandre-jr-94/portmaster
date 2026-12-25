@@ -293,6 +293,23 @@ func (api *DatabaseAPI) Handle(msg []byte) {
 	}
 }
 
+// checkChangeLock returns whether the record with the given key may be changed.
+// If not, it replies with an error.
+func (api *DatabaseAPI) checkChangeLock(opID []byte, key string) (ok bool) {
+	// Bridged requests are checked by the API endpoint handling, which also knows
+	// about exempted endpoints.
+	if dbName, _ := record.ParseKey(key); dbName == apiDatabaseName {
+		return true
+	}
+
+	if changesLocked() {
+		log.Warningf("api: denied change to %s via database api: changes are locked", key)
+		api.send(opID, dbMsgTypeError, ErrChangesLocked.Error(), nil)
+		return false
+	}
+	return true
+}
+
 func (api *DatabaseAPI) send(opID []byte, msgType string, msgOrKey string, data []byte) {
 	c := container.New(opID)
 	c.Append(dbAPISeperatorBytes)
@@ -567,6 +584,9 @@ func (api *DatabaseAPI) handlePut(opID []byte, key string, data []byte, create b
 		api.send(opID, dbMsgTypeError, "bad request: malformed message", nil)
 		return
 	}
+	if !api.checkChangeLock(opID, key) {
+		return
+	}
 
 	// TODO - staged for deletion: remove transition code
 	// if data[0] != dsd.JSON {
@@ -598,6 +618,10 @@ func (api *DatabaseAPI) handleInsert(opID []byte, key string, data []byte) {
 	// 130|insert|<key>|<data>
 	//    130|success
 	//    130|error|<message>
+
+	if !api.checkChangeLock(opID, key) {
+		return
+	}
 
 	r, err := api.db.Get(key)
 	if err != nil {
@@ -650,6 +674,10 @@ func (api *DatabaseAPI) handleDelete(opID []byte, key string) {
 	// 131|delete|<key>
 	//    131|success
 	//    131|error|<message>
+
+	if !api.checkChangeLock(opID, key) {
+		return
+	}
 
 	err := api.db.Delete(key)
 	if err != nil {

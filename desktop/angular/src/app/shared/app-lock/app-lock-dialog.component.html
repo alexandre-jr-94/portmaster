@@ -1,0 +1,34 @@
+<h1 class="m-0 text-sm font-medium">{{ title }}</h1>
+
+<p *ngIf="mode === 'set'" class="m-0 text-xs text-secondary">{{ texts.setMessage }}</p>
+<p *ngIf="mode === 'remove'" class="m-0 text-xs text-secondary">{{ texts.removeMessage }}</p>
+
+<form class="flex flex-col gap-3" (ngSubmit)="submit()">
+  <div *ngIf="mode !== 'set'">
+    <label for="app-lock-current" class="text-xs text-primary">{{ texts.currentPassword }}</label>
+    <input type="password" id="app-lock-current" name="current" autocomplete="off" [(ngModel)]="current"
+      [readonly]="busy">
+  </div>
+
+  <ng-container *ngIf="mode !== 'remove'">
+    <div>
+      <label for="app-lock-new" class="text-xs text-primary">{{ texts.newPassword }}</label>
+      <input type="password" id="app-lock-new" name="new" autocomplete="new-password" [(ngModel)]="password"
+        [readonly]="busy">
+    </div>
+    <div>
+      <label for="app-lock-repeat" class="text-xs text-primary">{{ texts.repeatPassword }}</label>
+      <input type="password" id="app-lock-repeat" name="repeat" autocomplete="new-password" [(ngModel)]="repeated"
+        [readonly]="busy">
+    </div>
+  </ng-container>
+
+  <span class="h-4 text-xs text-yellow-300" role="alert">{{ error || hint }}</span>
+
+  <p *ngIf="mode !== 'remove'" class="m-0 text-xs text-secondary">{{ texts.recoveryHint }}</p>
+
+  <div class="flex flex-row justify-end gap-2">
+    <button type="button" class="normal-case btn-outline" (click)="cancel()">{{ texts.cancel }}</button>
+    <button type="submit" class="normal-case" [disabled]="!canSubmit">{{ title }}</button>
+  </div>
+</form>

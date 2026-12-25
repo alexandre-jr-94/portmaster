@@ -14,6 +14,7 @@ import (
 	"github.com/safing/portmaster/base/rng"
 	"github.com/safing/portmaster/base/runtime"
 	"github.com/safing/portmaster/base/utils"
+	"github.com/safing/portmaster/service/applock"
 	"github.com/safing/portmaster/service/broadcasts"
 	"github.com/safing/portmaster/service/compat"
 	"github.com/safing/portmaster/service/control"
@@ -78,6 +79,7 @@ type Instance struct {
 	notifications *notifications.Notifications
 	rng           *rng.Rng
 	base          *base.Base
+	appLock       *applock.AppLock
 
 	core          *core.Core
 	binaryUpdates *updates.Updater
@@ -179,6 +181,10 @@ func New(svcCfg *ServiceConfig) (*Instance, error) { //nolint:maintidx
 	instance.rng, err = rng.New(instance)
 	if err != nil {
 		return instance, fmt.Errorf("create rng module: %w", err)
+	}
+	instance.appLock, err = applock.New(instance)
+	if err != nil {
+		return instance, fmt.Errorf("create app lock module: %w", err)
 	}
 
 	// Service modules
@@ -343,6 +349,7 @@ func New(svcCfg *ServiceConfig) (*Instance, error) { //nolint:maintidx
 		instance.rng,
 		instance.database,
 		instance.config,
+		instance.appLock, // must be ready before the api accepts requests
 		instance.api,
 		instance.metrics,
 		instance.runtime,
