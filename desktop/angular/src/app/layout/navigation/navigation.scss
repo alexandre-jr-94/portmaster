@@ -41,6 +41,11 @@
   div.link {
     @apply my-2;
 
+    // Make sure that everything fits at the minimum window height.
+    @media (max-height: 680px) {
+      @apply my-1;
+    }
+
     width: 2rem;
     height: 2rem;
     border-radius: 10px;

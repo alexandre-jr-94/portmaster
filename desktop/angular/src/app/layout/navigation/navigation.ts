@@ -2,11 +2,14 @@ import { INTEGRATION_SERVICE, IntegrationService } from 'src/app/integration';
 import { ConnectedPosition } from '@angular/cdk/overlay';
 import { ChangeDetectionStrategy, ChangeDetectorRef, Component, EventEmitter, Inject, OnInit, Output, inject } from '@angular/core';
 import { ConfigService, DebugAPI, PortapiService, SPNService, StringSetting, BoolSetting } from '@safing/portmaster-api';
-import { tap } from 'rxjs/operators';
+import { SfngDialogService } from '@safing/ui';
+import { combineLatest } from 'rxjs';
+import { filter, tap } from 'rxjs/operators';
 import { AppComponent } from 'src/app/app.component';
-import { NotificationType, NotificationsService, StatusService, VersionStatus, GetModuleState, ControlPauseStateData } from 'src/app/services';
+import { AppLockService, NotificationType, NotificationsService, StatusService, VersionStatus, GetModuleState, ControlPauseStateData } from 'src/app/services';
 import { ActionIndicatorService } from 'src/app/shared/action-indicator';
 import { fadeInAnimation, fadeOutAnimation } from 'src/app/shared/animations';
+import { AppLockDialogComponent, AppLockDialogMode, appLockTexts } from 'src/app/shared/app-lock';
 import { ExitService } from 'src/app/shared/exit-screen';
 import { TauriIntegrationService } from 'src/app/integration/taur-app';
 
@@ -23,9 +26,15 @@ import { TauriIntegrationService } from 'src/app/integration/taur-app';
 })
 export class NavigationComponent implements OnInit {
   private readonly integration = inject(INTEGRATION_SERVICE);
+  private readonly appLock = inject(AppLockService);
+  private readonly dialog = inject(SfngDialogService);
 
   /** Emits the current portapi connection state on changes. */
   readonly connected$ = this.portapi.connected$;
+
+  /** @private The status and texts of the app lock. */
+  readonly appLockStatus$ = this.appLock.status$;
+  readonly appLockTexts = appLockTexts;
 
   /** @private The available and selected resource versions. */
   versions: VersionStatus | null = null;
@@ -135,15 +144,23 @@ export class NavigationComponent implements OnInit {
         this.cdr.markForCheck();
       });
 
-    this.notificationService.new$
-      .subscribe(notif => {
+    combineLatest([
+      this.notificationService.new$,
+      this.appLock.status$.pipe(filter(status => status !== null)),
+    ])
+      .subscribe(([notif]) => {
 
 
         if (notif.some(n => n.Type === NotificationType.Prompt && n.EventID.startsWith("filter:prompt"))) {
           this.hasNewPrompts = true;
 
           if (this.integration instanceof TauriIntegrationService) {
-            this.integration.openPrompt();
+            // Nobody can respond to prompts while locked.
+            if (this.appLock.locked) {
+              this.integration.closePrompt();
+            } else {
+              this.integration.openPrompt();
+            }
           }
         } else {
           this.hasNewPrompts = false;
@@ -332,6 +349,19 @@ export class NavigationComponent implements OnInit {
       ))
   }
     
+  /** @private Locks the Portmaster, so that nothing can be changed without the password. */
+  lockApp() {
+    this.appLock.lock()
+      .subscribe({
+        error: err => this.actionIndicator.error(appLockTexts.lockFailed, err),
+      });
+  }
+
+  /** @private Opens the dialog to set, change or remove the password. */
+  openAppLockDialog(mode: AppLockDialogMode) {
+    this.dialog.create(AppLockDialogComponent, { data: mode });
+  }
+
   /**
    * @private
    * Opens the data directory of the portmaster installation in the

@@ -1,4 +1,5 @@
-<app-navigation #navigation (sideDashChange)="onSideDashChange($event)" class="relative block bg-background">
+<app-navigation #navigation (sideDashChange)="onSideDashChange($event)" class="relative block bg-background"
+  [attr.inert]="inert">
 </app-navigation>
 
 <div *ngIf="sideDashStatus === 'expanded' && sideDashOverlay" (click)="navigation.toggleSideDash($event)" [@fadeIn]
@@ -6,13 +7,21 @@
 
 <app-side-dash class="flex-shrink-0" style="z-index: 100"
   [ngClass]="{'absolute top-0 left-16 bg-gray-1002 h-full shadow-2xl': sideDashOverlay, 'relative': !sideDashOverlay}"
-  *ngIf="sideDashStatus === 'expanded'" [@fadeIn] (@fadeIn.done)="windowResizeChange.next()" [@fadeOut]
+  [attr.inert]="inert" *ngIf="sideDashStatus === 'expanded'" [@fadeIn] (@fadeIn.done)="windowResizeChange.next()" [@fadeOut]
   (@fadeOut.done)="windowResizeChange.next()">
 </app-side-dash>
 
-<div class="main" #mainContent>
+<div class="main" #mainContent [attr.inert]="inert">
   <router-outlet></router-outlet>
 </div>
+
+<!-- Do not show anything before we know whether the Portmaster is locked. -->
+<ng-container *ngIf="(appLockStatus$ | async) as appLockStatus; else appLockStatusUnknown">
+  <app-lock-screen *ngIf="appLockStatus.Locked"></app-lock-screen>
+</ng-container>
+<ng-template #appLockStatusUnknown>
+  <div class="absolute inset-0 bg-background" style="z-index: 100"></div>
+</ng-template>
 
 <div class="loading" *ngIf="(showOverlay$ | async) as overlayText" [@fadeIn] [@fadeOut]>
   <div class="message">

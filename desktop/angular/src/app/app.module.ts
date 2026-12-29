@@ -39,6 +39,7 @@ import { SupportPageComponent } from './pages/support';
 import { SupportFormComponent } from './pages/support/form';
 import { NotificationsService } from './services';
 import { ActionIndicatorModule } from './shared/action-indicator';
+import { AppLockScreenComponent } from './shared/app-lock';
 import { SfngAppIconModule } from './shared/app-icon';
 import { ConfigModule } from './shared/config';
 import { CountIndicatorModule } from './shared/count-indicator';
@@ -203,6 +204,7 @@ const localeConfig = {
     CommonPipesModule,
     UiModule,
     SPNModule,
+    AppLockScreenComponent,
     PortmasterAPIModule.forRoot({
       httpAPI: environment.httpAPI,
       websocketAPI: environment.portAPI,

@@ -19,6 +19,7 @@ use crate::{
         client::PortAPI,
         message::{ParseError},
         models::{
+            app_lock::{AppLockStatus, APP_LOCK_STATUS_KEY},
             config::BooleanValue,
             spn::SPNStatus,
             system_status_types::{self, SystemStatus},
@@ -34,6 +35,11 @@ pub type AppIcon = TrayIcon<Wry>;
 pub type ContextMenu = Menu<Wry>;
 
 static SPN_STATE: AtomicBool = AtomicBool::new(false);
+
+// Whether Portmaster is locked with a password. While locked, the tray menu does
+// not offer anything that changes or weakens the protection. This keeps the last
+// known value if the connection to Portmaster is lost.
+static APP_LOCKED: AtomicBool = AtomicBool::new(false);
 
 #[derive(Copy, Clone)]
 enum IconColor {
@@ -262,6 +268,7 @@ fn build_tray_menu(
     */
     
     // Assemble menu items
+    let locked = APP_LOCKED.load(Ordering::Acquire);
     let s = PredefinedMenuItem::separator(app)?;
     let mut items: Vec<&dyn tauri::menu::IsMenuItem<Wry>> = Vec::new();
 
@@ -279,21 +286,29 @@ fn build_tray_menu(
     if let Some(ref resume_item) = resume_item {
         items.push(resume_item);
     }
-    items.push(&pause_menu);
-    items.push(&s);
+    if !locked {
+        items.push(&pause_menu);
+    }
+    if !locked || resume_item.is_some() {
+        items.push(&s);
+    }
 
     items.push(&spn_status);
-    items.push(&spn_button);
+    if !locked {
+        items.push(&spn_button);
+    }
     items.push(&s);
 
     items.push(&theme_menu);
     items.push(&s);
     
     items.push(&open_btn);
-    items.push(&s);
 
-    items.push(&exit_ui_btn);
-    items.push(&shutdown_btn);
+    if !locked {
+        items.push(&s);
+        items.push(&exit_ui_btn);
+        items.push(&shutdown_btn);
+    }
     //items.push(&developer_menu);
     
     let menu = MenuBuilder::with_id(app, PM_TRAY_MENU_ID)
@@ -522,6 +537,23 @@ pub async fn tray_handler(cli: PortAPI, app: tauri::AppHandle) {
         }
     };
 
+    let mut app_lock_subscription = match cli
+        .request(Request::QuerySubscribe(format!(
+            "query {}",
+            APP_LOCK_STATUS_KEY
+        )))
+        .await
+    {
+        Ok(rx) => rx,
+        Err(err) => {
+            error!(
+                "cancel try_handler: failed to subscribe to '{}': {}",
+                APP_LOCK_STATUS_KEY, err
+            );
+            return;
+        }
+    };
+
     update_icon_color(&icon, IconColor::Blue);
 
     let mut system_status = SystemStatus::default();
@@ -614,6 +646,37 @@ pub async fn tray_handler(cli: PortAPI, app: tauri::AppHandle) {
                             },
                             _ => {
                                 error!("unknown error when parsing config value")
+                            }
+                        }
+                    }
+                }
+            },
+            msg = app_lock_subscription.recv() => {
+                let msg = match msg {
+                    Some(m) => m,
+                    None => { break }
+                };
+
+                let res = match msg {
+                    Response::Ok(key, payload) => Some((key, payload)),
+                    Response::New(key, payload) => Some((key, payload)),
+                    Response::Update(key, payload) => Some((key, payload)),
+                    _ => None,
+                };
+
+                if let Some((_, payload)) = res {
+                    match payload.parse::<AppLockStatus>() {
+                        Ok(value) => {
+                            debug!("App lock status update: {:?}", value);
+                            APP_LOCKED.store(value.locked, Ordering::Release);
+                            update_icon(icon.clone(), system_status.clone(), spn_status.clone());
+                        },
+                        Err(err) => match err {
+                            ParseError::Json(err) => {
+                                error!("failed to parse app lock status: {}", err)
+                            },
+                            _ => {
+                                error!("unknown error when parsing app lock status")
                             }
                         }
                     }

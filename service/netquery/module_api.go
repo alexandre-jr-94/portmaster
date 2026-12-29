@@ -80,6 +80,8 @@ func (nq *NetQuery) prepare() error {
 		Read:        api.PermitUser, // Needs read+write as the query is sent using POST data.
 		Write:       api.PermitUser, // Needs read+write as the query is sent using POST data.
 		HandlerFunc: servertiming.Middleware(queryHander, nil).ServeHTTP,
+		// Read-only, POST is only used to transport the query.
+		AllowedWhileLocked: true,
 	}); err != nil {
 		return fmt.Errorf("failed to register API endpoint: %w", err)
 	}
@@ -92,6 +94,8 @@ func (nq *NetQuery) prepare() error {
 		Read:        api.PermitUser, // Needs read+write as the query is sent using POST data.
 		Write:       api.PermitUser, // Needs read+write as the query is sent using POST data.
 		HandlerFunc: servertiming.Middleware(batchHander, nil).ServeHTTP,
+		// Read-only, POST is only used to transport the query.
+		AllowedWhileLocked: true,
 	}); err != nil {
 		return fmt.Errorf("failed to register API endpoint: %w", err)
 	}
@@ -103,6 +107,8 @@ func (nq *NetQuery) prepare() error {
 		MimeType:    "application/json",
 		Write:       api.PermitUser,
 		HandlerFunc: servertiming.Middleware(chartHandler, nil).ServeHTTP,
+		// Read-only, POST is only used to transport the query.
+		AllowedWhileLocked: true,
 	}); err != nil {
 		return fmt.Errorf("failed to register API endpoint: %w", err)
 	}
@@ -115,6 +121,8 @@ func (nq *NetQuery) prepare() error {
 		HandlerFunc: bwChartHandler.ServeHTTP,
 		Name:        "Bandwidth Chart",
 		Description: "Query the in-memory sqlite connection database and return a chart of bytes sent/received.",
+		// Read-only, POST is only used to transport the query.
+		AllowedWhileLocked: true,
 	}); err != nil {
 		return fmt.Errorf("failed to register API endpoint: %w", err)
 	}

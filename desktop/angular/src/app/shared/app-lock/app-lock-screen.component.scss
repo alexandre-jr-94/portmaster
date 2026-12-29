@@ -1,0 +1,90 @@
+// Everything is larger and has more contrast than in the rest of the user
+// interface, as this needs to be easy to read and use for everyone.
+:host {
+  // Must cover everything, including all overlays (z-index 1000).
+  position: fixed;
+  inset: 0;
+  z-index: 2000;
+  overflow: auto;
+
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+
+  @apply p-8 bg-background text-white;
+}
+
+svg {
+  flex-shrink: 0;
+  @apply w-16 h-16 mb-6 text-green-300;
+}
+
+h1 {
+  font-size: 2rem;
+  line-height: 1.3;
+  font-weight: 500;
+  @apply m-0 mb-4;
+}
+
+p {
+  font-size: 1.35rem;
+  line-height: 1.5;
+  max-width: 36rem;
+  @apply m-0 mb-8;
+}
+
+button.close-window {
+  font-size: 1.35rem;
+  text-transform: none;
+  @apply px-10 py-4 rounded-lg bg-blue text-background;
+
+  &:hover,
+  &:active {
+    @apply bg-blue;
+    filter: brightness(1.15);
+  }
+
+  &:focus-visible {
+    outline: 3px solid white;
+    outline-offset: 3px;
+  }
+}
+
+form {
+  width: 26rem;
+  max-width: 100%;
+  @apply mt-12 pt-6 border-t border-gray-500;
+
+  label {
+    display: block;
+    font-size: 0.95rem;
+    @apply mb-3 text-gray-700;
+  }
+
+  .fields {
+    display: flex;
+    @apply gap-2;
+  }
+
+  input {
+    font-size: 1rem;
+    @apply flex-grow p-2;
+  }
+
+  button {
+    font-size: 0.95rem;
+    text-transform: none;
+    @apply px-4;
+  }
+
+  .error {
+    display: block;
+    // Reserve the space, so that nothing jumps around when an error is shown.
+    min-height: 1.5rem;
+    font-size: 0.95rem;
+    line-height: 1.5rem;
+    @apply mt-2 text-yellow-300;
+  }
+}

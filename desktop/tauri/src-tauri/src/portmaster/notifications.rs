@@ -1,5 +1,6 @@
 use crate::portapi::client::*;
 use crate::portapi::message::*;
+use crate::portapi::models::app_lock::*;
 use crate::portapi::models::notification::*;
 use crate::portapi::types::*;
 use log::error;
@@ -22,7 +23,7 @@ pub async fn notification_handler(cli: PortAPI) {
 
             if let Some((key, payload)) = res {
                 match payload.parse::<Notification>() {
-                    Ok(n) => {
+                    Ok(mut n) => {
                         // Skip if this one should not be shown using the system notifications
                         if !n.show_on_system {
                             continue;
@@ -32,6 +33,17 @@ pub async fn notification_handler(cli: PortAPI) {
                         if !n.selected_action_id.is_empty() {
                             continue;
                         }
+
+                        // While locked, responses to notifications are denied:
+                        // Do not ask for a decision and do not show any buttons.
+                        // Everything is still available in the UI after unlocking.
+                        if is_app_locked(&cli).await {
+                            if n.notification_type == PROMPT {
+                                continue;
+                            }
+                            n.actions.clear();
+                        }
+
                         show_notification(&cli, key, n).await;
                     }
                     Err(err) => match err {
@@ -45,6 +57,31 @@ pub async fn notification_handler(cli: PortAPI) {
                 }
             }
         }
+    }
+}
+
+/// Returns whether Portmaster is currently locked with a password.
+async fn is_app_locked(cli: &PortAPI) -> bool {
+    let response = match cli
+        .request(Request::Get(APP_LOCK_STATUS_KEY.to_string()))
+        .await
+    {
+        Ok(mut rx) => rx.recv().await,
+        Err(err) => {
+            error!("failed to request app lock status: {}", err);
+            None
+        }
+    };
+
+    match response {
+        Some(Response::Ok(_, payload)) => match payload.parse::<AppLockStatus>() {
+            Ok(status) => status.locked,
+            Err(err) => {
+                error!("failed to parse app lock status: {}", err);
+                false
+            }
+        },
+        _ => false,
     }
 }
 

@@ -49,6 +49,8 @@ func (c *Control) registerAPIEndpoints() error {
 		ActionFunc:  c.handleResume,
 		Name:        "Resume Portmaster",
 		Description: "Resume the Portmaster Core Service.",
+		// Resuming only ever restores the protection.
+		AllowedWhileLocked: true,
 	}); err != nil {
 		return err
 	}

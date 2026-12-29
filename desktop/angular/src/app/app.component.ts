@@ -1,4 +1,4 @@
-import { Overlay } from '@angular/cdk/overlay';
+import { Overlay, OverlayContainer } from '@angular/cdk/overlay';
 import { AfterViewInit, ChangeDetectorRef, Component, ElementRef, HostListener, Inject, NgZone, OnInit, Renderer2, ViewChild } from '@angular/core';
 import { Params, Router } from '@angular/router';
 import { PortapiService } from '@safing/portmaster-api';
@@ -6,7 +6,7 @@ import { OverlayStepper, SfngDialogService, StepperRef } from '@safing/ui';
 import { BehaviorSubject, merge, Subject } from 'rxjs';
 import { debounceTime, filter, mergeMap, skip, startWith, take } from 'rxjs/operators';
 import { IntroModule } from './intro';
-import { NotificationsService, UIStateService } from './services';
+import { AppLockService, NotificationsService, UIStateService } from './services';
 import { ActionIndicatorService } from './shared/action-indicator';
 import { fadeInAnimation, fadeOutAnimation } from './shared/animations';
 import { ExitService } from './shared/exit-screen';
@@ -49,6 +49,15 @@ export class AppComponent implements OnInit, AfterViewInit {
 
   get showOverlay$() { return this.exitService.showOverlay$ }
 
+  /** The current status of the app lock. Null until it is known. */
+  readonly appLockStatus$ = this.appLock.status$;
+
+  /**
+   * Value for the "inert" attribute of everything that is behind the lock screen.
+   * This makes sure that it cannot be reached with the keyboard either.
+   */
+  get inert(): '' | null { return this.appLock.locked ? '' : null }
+
   get onContentSizeChange$() {
     return merge(
       this.windowResizeChange,
@@ -70,6 +79,10 @@ export class AppComponent implements OnInit, AfterViewInit {
 
   @HostListener('document:keydown', ['$event'])
   onKeyDown(event: KeyboardEvent) {
+    if (this.appLock.locked) {
+      return;
+    }
+
     if (event.key === ' ' && event.ctrlKey) {
       this.dialog.create(
         SfngNetquerySearchOverlayComponent,
@@ -96,6 +109,8 @@ export class AppComponent implements OnInit, AfterViewInit {
     private overlayStepper: OverlayStepper,
     private dialog: SfngDialogService,
     private overlay: Overlay,
+    private overlayContainer: OverlayContainer,
+    private appLock: AppLockService,
     private stateService: UIStateService,
     private renderer2: Renderer2,
     @Inject(INTEGRATION_SERVICE) private integration: IntegrationService,
@@ -121,6 +136,12 @@ export class AppComponent implements OnInit, AfterViewInit {
   }
 
   ngOnInit() {
+    // dialogs and menus are not part of our template.
+    this.appLock.locked$
+      .subscribe(locked => {
+        this.overlayContainer.getContainerElement().toggleAttribute('inert', locked);
+      })
+
     // default breakpoints used by tailwindcss
     const minContentWithBp = [
       640,  // sfng-sm:

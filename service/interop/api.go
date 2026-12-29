@@ -20,6 +20,8 @@ func (i *Interoperability) registerAPIEndpoints() error {
 		ActionFunc:  i.handlePing,
 		Name:        "Interoperability: Ping Portmaster",
 		Description: "Ping the Portmaster Core Service for interoperability checks.",
+		// Does not change anything.
+		AllowedWhileLocked: true,
 	}); err != nil {
 		return err
 	}
